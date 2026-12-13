@@ -4,9 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>우진이의 매칭 게임</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
+        /* (Tailwind 대체) 기본 초기화 */
+        *, *::before, *::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: #e5e7eb; }
+        html { line-height: 1.5; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+        blockquote, dl, dd, h1, h2, h3, h4, h5, h6, hr, figure, p, pre { margin: 0; }
+        h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+        button, input, textarea { font-family: inherit; font-size: 100%; font-weight: inherit; line-height: inherit; letter-spacing: inherit; color: inherit; margin: 0; padding: 0; }
+        button { background-color: transparent; background-image: none; }
         html, body { overscroll-behavior-y: contain; }
         /* 더블탭 확대 방지 (두 손가락으로 벌려서 확대하는 동작은 그대로 가능) */
         * { touch-action: manipulation; }
@@ -84,6 +90,36 @@
             /* 상태바: 제목은 왼쪽, 코인·정확도·음악은 오른쪽 */
         .title-block { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 1; min-width: 0; }
         .status-left { margin-left: auto; flex-shrink: 0; }
+        /* (Tailwind 대체) 레이아웃
+           ※ Tailwind의 기본 'container' 규칙이 이 화면의 .container와 이름이 겹쳐서,
+             기존에도 화면 폭에 따라 최대 폭이 640/768/1024/1280px로 정해지고 있었어요. 그 모습 그대로 유지합니다.
+             (예전 의도대로 700px로 고정하려면 아래 .container 관련 줄들을 지우세요.) */
+        .container { width: 100%; }
+        @media (min-width: 640px) { .container { max-width: 640px; } }
+        @media (min-width: 768px) { .container { max-width: 768px; } }
+        @media (min-width: 1024px) { .container { max-width: 1024px; } }
+        @media (min-width: 1280px) { .container { max-width: 1280px; } }
+        @media (min-width: 1536px) { .container { max-width: 1536px; } }
+        .category-container { margin-bottom: 2rem; }
+        .category-title.cat-review { color: #2563eb; border-color: #2563eb; }
+        .category-title.cat-study { color: #16a34a; border-color: #16a34a; }
+        #gameGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.5rem; row-gap: 0.625rem; width: 100%; }
+        .game-col { display: flex; flex-direction: column; row-gap: 0.625rem; }
+        /* 💾 백업 / 복원 */
+        .admin-row { display: none; gap: 6px; flex-wrap: wrap; }
+        body.admin-mode .admin-row { display: flex; }
+        body.admin-mode #backupBtn, body.admin-mode #giftUseBtn { display: inline-block !important; }
+        #giftUseModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 24px; border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); z-index: 3000; width: 90%; max-width: 340px; border: 4px solid #3C1E1E; text-align: center; }
+        #giftUseModal h3 { font-size: 1.3rem; font-weight: 900; color: #3C1E1E; margin-bottom: 12px; }
+        #giftUseModal p { white-space: pre-line; font-size: 1rem; font-weight: 700; color: #4B5563; line-height: 1.5; }
+        #backupModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); z-index: 3000; width: 92%; max-width: 400px; max-height: 90vh; overflow-y: auto; border: 4px solid #3C1E1E; }
+        #backupModal h3 { font-size: 1.3rem; font-weight: 900; color: #3C1E1E; margin-bottom: 12px; text-align: center; }
+        .backup-main-btn { width: 100%; padding: 10px; border-radius: 12px; font-weight: 900; font-size: 1rem; background: #16A34A; color: white; border: none; box-shadow: 0 3px 0 #166534; cursor: pointer; }
+        .backup-note { font-weight: 800; color: #374151; font-size: 0.9rem; margin: 8px 0 4px; }
+        .backup-divider { border-top: 2px dashed #d1d5db; margin: 14px 0 6px; }
+        #backupModal textarea { width: 100%; height: 72px; border: 2px solid #d1d5db; border-radius: 8px; padding: 6px 8px; font-size: 16px; font-family: monospace; word-break: break-all; resize: none; color: #3C1E1E; }
+        #backupStatus { min-height: 1.4em; font-weight: 800; font-size: 0.9rem; text-align: center; margin: 8px 0 0; white-space: pre-line; color: #3C1E1E; }
+        #restoreConfirmText { font-weight: 900; text-align: center; color: #B91C1C; white-space: pre-line; margin-top: 8px; }
     </style>
 </head>
 <body>
@@ -109,16 +145,49 @@
         <label>🎯 최대 게이지</label>
         <input type="number" id="editMaxGauge" min="10" step="50">
     </div>
-    <div class="popup-btns mt-4">
+    <div class="popup-btns" style="margin-top: 1rem;">
         <button class="btn-confirm" onclick="saveAdminValues()" style="background:#16A34A;">저장</button>
         <button class="btn-cancel" onclick="closeAdminModal()">닫기</button>
+    </div>
+</div>
+
+<!-- 🎁 선물 사용 확인 창 (관리자 전용) -->
+<div id="giftUseModal">
+    <h3>🎁 선물 사용</h3>
+    <p id="giftUseText"></p>
+    <div class="popup-btns" style="margin-top: 1rem;">
+        <button class="btn-confirm" id="giftUseOk" onclick="confirmGiftUse()" style="background:#16A34A;">1개 사용</button>
+        <button class="btn-cancel" onclick="closeGiftUse()">취소</button>
+    </div>
+</div>
+
+<!-- 💾 백업 / 복원 창 (관리자 전용) -->
+<div id="backupModal">
+    <h3>💾 백업 / 복원</h3>
+    <button class="backup-main-btn" onclick="doBackup()">📋 백업 복사하기</button>
+    <div id="lastBackupText" class="backup-note">마지막 백업: 없음</div>
+    <textarea id="backupOutput" readonly placeholder="백업하면 이 칸에 글자가 나타나요"></textarea>
+    <div class="backup-divider"></div>
+    <div class="backup-note">복원할 백업을 붙여넣으세요</div>
+    <textarea id="restoreInput" placeholder="WJBK1:..."></textarea>
+    <div id="backupStatus"></div>
+    <div id="restoreConfirm" style="display:none;">
+        <div id="restoreConfirmText"></div>
+        <div class="popup-btns" style="margin-top: 8px;">
+            <button class="btn-confirm" onclick="confirmRestore()">네, 복원할게요</button>
+            <button class="btn-cancel" onclick="cancelRestore()">취소</button>
+        </div>
+    </div>
+    <div class="popup-btns" id="backupBtnArea" style="margin-top: 12px;">
+        <button class="btn-confirm" onclick="startRestore()" style="background:#16A34A;">복원하기</button>
+        <button class="btn-cancel" onclick="closeBackupModal()">닫기</button>
     </div>
 </div>
 
 <div class="container">
     <audio id="bgm"></audio> 
     <div id="statusBar">
-        <div class="title-block"><span class="main-title" onclick="triggerAdminMode()">🧩 우진이의 매칭 게임</span><button id="adminEditBtn" onclick="openAdminModal()" style="display:none; background:#3C1E1E; color:#FEE500; padding:4px 10px; border-radius:12px; font-weight:900; font-size:0.85rem; border:none; box-shadow:0 2px 0 #000;">🛠️ 수치 관리</button></div>
+        <div class="title-block"><span class="main-title" onclick="triggerAdminMode()">🧩 우진이의 매칭 게임</span><div class="admin-row"><button id="adminEditBtn" onclick="openAdminModal()" style="display:none; background:#3C1E1E; color:#FEE500; padding:4px 10px; border-radius:12px; font-weight:900; font-size:0.85rem; border:none; box-shadow:0 2px 0 #000;">🛠️ 수치 관리</button><button id="backupBtn" onclick="openBackupModal()" style="display:none; background:#3C1E1E; color:#FEE500; padding:4px 10px; border-radius:12px; font-weight:900; font-size:0.85rem; border:none; box-shadow:0 2px 0 #000;">💾 백업</button><button id="giftUseBtn" onclick="openGiftUse()" style="display:none; background:#3C1E1E; color:#FEE500; padding:4px 10px; border-radius:12px; font-weight:900; font-size:0.85rem; border:none; box-shadow:0 2px 0 #000;">🎁 선물 사용</button></div></div>
         <div class="status-left">
             <div class="coin-box">🪙 <span id="coinCount">...</span></div>
             <div id="accuracyBox" style="font-weight:900; color:#3C1E1E; font-size:1rem; background:#fff; padding:2px 8px; border-radius:10px; box-shadow:inset 0 1px 3px rgba(0,0,0,0.1); margin-left:2px;">🎯 <span id="statText">0/0 (0%)</span></div>
@@ -129,12 +198,12 @@
     </div>
     <div id="mainPage">
         
-        <div class="category-container mb-8"><div class="category-title text-blue-600 border-blue-600">🔄 복습</div><div id="reviewGrid" class="mode-grid"></div></div>
-        <div class="category-container mb-8"><div class="category-title text-green-600 border-green-600">📖 학습</div><div id="studyGrid" class="mode-grid"></div></div>
+        <div class="category-container"><div class="category-title cat-review">🔄 복습</div><div id="reviewGrid" class="mode-grid"></div></div>
+        <div class="category-container"><div class="category-title cat-study">📖 학습</div><div id="studyGrid" class="mode-grid"></div></div>
     </div>
     <div id="gamePage">
         <div class="game-header"><h2 id="gameTitle"></h2><div id="comboBadge"></div><div id="pageIndicator"></div></div>
-        <div class="game-board-wrapper"><div class="grid grid-cols-2 gap-x-2 gap-y-2.5 w-full" id="gameGrid"><div id="termsColumn" class="flex flex-col gap-y-2.5"></div><div id="definitionsColumn" class="flex flex-col gap-y-2.5"></div></div></div>
+        <div class="game-board-wrapper"><div id="gameGrid"><div id="termsColumn" class="game-col"></div><div id="definitionsColumn" class="game-col"></div></div></div>
     </div>
 </div>
 
@@ -262,9 +331,34 @@
         window.clickTimer = setTimeout(() => { window.clickCount = 0; }, 2000); 
         if (window.clickCount === 5) { 
             const isAdmin = document.body.classList.toggle('admin-mode'); 
-            showToast(isAdmin ? "🛠️ 관리자 모드 활성화" : "🔒 관리자 모드 해제", 'success'); 
+            if (isAdmin) updateBackupBtnLabel(); showToast(isAdmin ? "🛠️ 관리자 모드 활성화" + (backupStale() ? "\n💾 백업한 지 7일이 넘었어요!" : "") : "🔒 관리자 모드 해제", 'success'); 
             window.clickCount = 0; 
         } 
+    }
+
+    // 🎁 선물 사용 (관리자 전용): 확인 후 1개 차감, 즉시 저장
+    function openGiftUse() {
+        const txt = document.getElementById('giftUseText');
+        const ok = document.getElementById('giftUseOk');
+        if (state.giftCount <= 0) {
+            txt.innerText = "사용할 선물이 없어요.\n(현재 0개)";
+            ok.style.display = 'none';
+        } else {
+            txt.innerText = "선물 1개를 사용할까요?\n(현재 " + state.giftCount + "개 → " + (state.giftCount - 1) + "개)";
+            ok.style.display = '';
+        }
+        document.getElementById('giftUseModal').style.display = 'block';
+    }
+    function closeGiftUse() {
+        document.getElementById('giftUseModal').style.display = 'none';
+    }
+    function confirmGiftUse() {
+        if (state.giftCount <= 0) { closeGiftUse(); return; }
+        state.giftCount -= 1;
+        updateUI(true);
+        closeGiftUse();
+        playSound('correct');
+        showToast("🎁 선물 1개를 사용했어요! (남은 선물 " + state.giftCount + "개)", "success");
     }
 
     // 🛠️ 관리자 모달 제어
@@ -342,6 +436,136 @@
             renderMenu(); 
         }; 
     }
+
+    // 💾 백업 / 복원 (관리자 전용)
+    const BACKUP_PREFIX = 'WJBK1:', BACKUP_END = '~';
+    function isBackupKey(k) { return k.startsWith('woojin_') && !k.startsWith('woojin_meta_') && k !== 'woojin_study_playing'; }
+    function hashStr(str) { let h = 5381; for (let i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
+    function utf8ToB64(str) {
+        const bytes = new TextEncoder().encode(str); let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(bin);
+    }
+    function b64ToUtf8(b64) {
+        const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+    }
+    function buildBackupCode() {
+        const data = {};
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isBackupKey(k)) data[k] = localStorage.getItem(k); }
+        const dataStr = JSON.stringify(data);
+        const payload = JSON.stringify({ app: 'woojin-matching', v: 1, t: Date.now(), c: hashStr(dataStr), d: dataStr });
+        return BACKUP_PREFIX + utf8ToB64(payload) + BACKUP_END;
+    }
+    function parseBackupCode(raw) {
+        const code = String(raw || '').replace(/\s+/g, '');
+        const m = /WJBK1:([A-Za-z0-9+\/=]+)~/.exec(code);
+        if (!m) throw new Error('format');
+        let payload, data;
+        try { payload = JSON.parse(b64ToUtf8(m[1])); } catch (e) { throw new Error('format'); }
+        if (!payload || payload.app !== 'woojin-matching' || typeof payload.d !== 'string' || hashStr(payload.d) !== payload.c) throw new Error('format');
+        try { data = JSON.parse(payload.d); } catch (e) { throw new Error('format'); }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('format');
+        for (const [k, v] of Object.entries(data)) {
+            if (!isBackupKey(k) || typeof v !== 'string') throw new Error('format');
+            try { JSON.parse(v); } catch (e) { throw new Error('format'); }
+        }
+        return { data, t: payload.t };
+    }
+    function applyRestore(data) {
+        const oldKeys = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isBackupKey(k)) oldKeys.push(k); }
+        const old = {}; oldKeys.forEach(k => { old[k] = localStorage.getItem(k); });
+        try {
+            oldKeys.forEach(k => localStorage.removeItem(k));
+            Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
+            localStorage.removeItem('woojin_study_playing');
+        } catch (e) {
+            Object.keys(data).forEach(k => { try { localStorage.removeItem(k); } catch (e2) {} });
+            Object.entries(old).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e2) {} });
+            throw e;
+        }
+    }
+    function backupStale() {
+        const last = Number(localStorage.getItem('woojin_meta_last_backup')) || 0;
+        return !last || (Date.now() - last) > 7 * 24 * 60 * 60 * 1000;
+    }
+    function updateBackupBtnLabel() {
+        const b = document.getElementById('backupBtn');
+        if (b) b.innerText = backupStale() ? '💾 백업 ⚠️' : '💾 백업';
+    }
+    function fmtDate(ms) { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+    function updateLastBackupText() {
+        const last = Number(localStorage.getItem('woojin_meta_last_backup')) || 0;
+        document.getElementById('lastBackupText').innerText = '마지막 백업: ' + (last ? fmtDate(last) : '없음');
+    }
+    function setBackupStatus(msg) { document.getElementById('backupStatus').innerText = msg || ''; }
+    function openBackupModal() {
+        document.getElementById('backupOutput').value = '';
+        document.getElementById('restoreInput').value = '';
+        document.getElementById('restoreConfirm').style.display = 'none';
+        document.getElementById('backupBtnArea').style.display = 'flex';
+        window.__pendingRestore = null;
+        setBackupStatus('');
+        updateLastBackupText();
+        document.getElementById('backupModal').style.display = 'block';
+    }
+    function closeBackupModal() {
+        document.getElementById('backupModal').style.display = 'none';
+        window.__pendingRestore = null;
+    }
+    async function copyBackupText(text) {
+        try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+        try {
+            const ta = document.getElementById('backupOutput');
+            ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+            return document.execCommand('copy');
+        } catch (e) { return false; }
+    }
+    async function doBackup() {
+        const out = document.getElementById('backupOutput');
+        let code;
+        try { code = buildBackupCode(); } catch (e) { setBackupStatus('백업을 만들지 못했어요. 😢'); return; }
+        out.value = code;
+        const ok = await copyBackupText(code);
+        try { localStorage.setItem('woojin_meta_last_backup', String(Date.now())); } catch (e) {}
+        updateLastBackupText(); updateBackupBtnLabel();
+        if (ok) { setBackupStatus('✅ 백업이 복사됐어요!\n메모나 메일에 붙여넣어 보관하세요.'); }
+        else { setBackupStatus('아래 글자를 길게 눌러 전체 선택한 뒤 "복사"해 주세요.'); try { out.focus(); out.select(); } catch (e) {} }
+    }
+    function startRestore() {
+        const raw = document.getElementById('restoreInput').value;
+        if (!raw.trim()) { setBackupStatus('붙여넣기 칸이 비어 있어요.'); return; }
+        let parsed;
+        try { parsed = parseBackupCode(raw); }
+        catch (e) { setBackupStatus('백업 형식이 맞지 않아요.\n복사할 때 앞이나 뒤가 잘리지 않았는지 확인해 주세요.'); return; }
+        window.__pendingRestore = parsed;
+        setBackupStatus('');
+        document.getElementById('restoreConfirmText').innerText = (parsed.t ? `백업한 시간: ${fmtDate(parsed.t)}\n` : '') + '현재 기록이 백업 내용으로 바뀌어요.\n복원할까요?';
+        document.getElementById('restoreConfirm').style.display = 'block';
+        document.getElementById('backupBtnArea').style.display = 'none';
+    }
+    function cancelRestore() {
+        window.__pendingRestore = null;
+        document.getElementById('restoreConfirm').style.display = 'none';
+        document.getElementById('backupBtnArea').style.display = 'flex';
+    }
+    function confirmRestore() {
+        const p = window.__pendingRestore;
+        if (!p) { cancelRestore(); return; }
+        try { applyRestore(p.data); }
+        catch (e) {
+            cancelRestore();
+            setBackupStatus('복원하지 못했어요. 기존 기록은 그대로예요.');
+            return;
+        }
+        window.__pendingRestore = null;
+        document.getElementById('restoreConfirm').style.display = 'none';
+        setBackupStatus('✅ 복원됐어요! 곧 새로고침돼요.');
+        setTimeout(() => location.reload(), 700);
+    }
+    updateBackupBtnLabel();
 
     function updateComboUI() {
         const el = document.getElementById('comboBadge');

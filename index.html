@@ -37,6 +37,9 @@
         
         .mode-card { position: relative; background: #3C1E1E; color: #FEE500; width: 100%; max-width: 160px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; cursor: pointer; transition: transform 0.1s; box-shadow: 0 8px 0 #1a0d0d; padding: 20px 10px; text-align: center; -webkit-user-select: none; user-select: none; touch-action: manipulation; min-height: 280px; height: auto; }
         .mode-card:active { transform: translateY(4px); box-shadow: 0 4px 0 #1a0d0d; }
+        .mode-card.gated { opacity: 0.55; }
+        .mode-card.review-card { background: #475569; }
+        .mode-card.review-card.locked { background: #94a3b8; }
         .mode-card.locked { background: #94a3b8 !important; box-shadow: 0 8px 0 #64748b !important; opacity: 0.8; filter: grayscale(1); }
         .mode-card .icon-area { font-size: 2.8rem; margin-bottom: 6px; line-height: 1; }
         .mode-card .title { font-size: 1.15rem; font-weight: 900; margin-top: 4px; margin-bottom: 10px; line-height: 1.2; color: #FFFFFF; word-break: keep-all; }
@@ -198,8 +201,7 @@
     </div>
     <div id="mainPage">
         
-        <div class="category-container"><div class="category-title cat-review">🔄 복습</div><div id="reviewGrid" class="mode-grid"></div></div>
-        <div class="category-container"><div class="category-title cat-study">📖 학습</div><div id="studyGrid" class="mode-grid"></div></div>
+        <div class="category-container"><div id="studyGrid" class="mode-grid"></div></div>
     </div>
     <div id="gamePage">
         <div class="game-header"><h2 id="gameTitle"></h2><div id="comboBadge"></div><div id="pageIndicator"></div></div>
@@ -246,6 +248,50 @@
     let dailyLimitDB = JSON.parse(localStorage.getItem('woojin_daily_limit_v3')) || { date: "", counts: {} };
     let tryDB = JSON.parse(localStorage.getItem('woojin_try_v1')) || {};
     let lastCountsDB = JSON.parse(localStorage.getItem('woojin_last_counts_v1')) || {};
+
+    // 🔄 오늘의 오답: 모든 과목의 오답을 모아 하루 최대 20쌍, 끝내야 학습이 열림
+    const REVIEW_ID = "__오늘의오답", REVIEW_KEY = REVIEW_ID + "_review", REVIEW_MAX = 20;
+    let reviewSeen = JSON.parse(localStorage.getItem('woojin_review_seen_v1')) || {};
+    let reviewToday = JSON.parse(localStorage.getItem('woojin_review_today_v1')) || { date: "", keys: [] };
+    let reviewMissed = new Set(), reviewGraduated = 0;
+    const rvKey = (s, t, d) => s + "\u0001" + t + "\u0001" + d;
+    function buildReviewPool() {
+        const pool = [];
+        gameData.forEach(m => {
+            const s = m.title.trim();
+            (wrongDB[s] || []).forEach(w => {
+                if (m.items.some(i => i.t === w.t && i.d === w.d)) pool.push({ t: w.t, d: w.d, _s: s });
+            });
+        });
+        return pool;
+    }
+    function pickTodayReview(commit) {
+        const pool = buildReviewPool();
+        const byKey = new Map(pool.map(p => [rvKey(p._s, p.t, p.d), p]));
+        if (reviewToday.date === todayStr) {
+            const kept = reviewToday.keys.map(k => byKey.get(k)).filter(Boolean);
+            if (kept.length > 0) return kept;
+        }
+        const picked = pool
+            .map(p => ({ p, seen: reviewSeen[rvKey(p._s, p.t, p.d)] || 0, r: Math.random() }))
+            .sort((a, b) => (a.seen - b.seen) || (a.r - b.r))
+            .slice(0, REVIEW_MAX).map(x => x.p);
+        if (commit) {
+            reviewToday = { date: todayStr, keys: picked.map(p => rvKey(p._s, p.t, p.d)) };
+            localStorage.setItem('woojin_review_today_v1', JSON.stringify(reviewToday));
+        }
+        return picked;
+    }
+    function reviewDoneToday() { return (dailyLimitDB.counts[REVIEW_KEY] || 0) >= 1; }
+    function reviewPending() { return !reviewDoneToday() && buildReviewPool().length > 0; }
+    function graduatePair(item) {
+        const list = wrongDB[item._s]; if (!list) return;
+        const next = list.filter(w => !(w.t === item.t && w.d === item.d));
+        if (next.length === list.length) return;
+        if (next.length === 0) delete wrongDB[item._s]; else wrongDB[item._s] = next;
+        reviewGraduated++;
+        localStorage.setItem('woojin_wrong_v3', JSON.stringify(wrongDB));
+    }
 
     const COMBO_STEP = 5, COMBO_BONUS = 3; // 연속 5개마다 게이지 +3
     let combo = 0, bestCombo = 0;
@@ -413,20 +459,22 @@
         if(e) { e.preventDefault(); e.stopPropagation(); } 
         const modeName = (type === 'study' ? '학습' : '복습'); 
         const cleanName = title.trim(); 
-        showToast(`⚠️ ${cleanName}의\n${modeName} 기록을 지울까요?`, 'confirm'); 
+        if (type === 'review') showToast(`⚠️ 쌓인 오답 ${buildReviewPool().length}개와\n오늘의 오답 기록을 모두 지울까요?`, 'confirm');
+        else showToast(`⚠️ ${cleanName}의\n${modeName} 기록을 지울까요?`, 'confirm'); 
         document.getElementById('btnOk').onclick = () => { 
             const sKey = cleanName + "_study", rKey = cleanName + "_review"; 
-            if (type === 'study') { 
+            if (type === 'review') {
+                wrongDB = {}; reviewSeen = {}; reviewToday = { date: "", keys: [] };
+                delete doneDB[REVIEW_KEY]; delete doneDB[REVIEW_KEY + "_score"];
+                delete dailyLimitDB.counts[REVIEW_KEY];
+                localStorage.setItem('woojin_review_seen_v1', JSON.stringify(reviewSeen));
+                localStorage.setItem('woojin_review_today_v1', JSON.stringify(reviewToday));
+                localStorage.setItem('woojin_daily_limit_v3', JSON.stringify(dailyLimitDB));
+            } else if (type === 'study') { 
                 delete doneDB[sKey]; 
                 delete doneDB[sKey+"_score"]; 
                 delete perfectDB[sKey]; 
                 delete lastCountsDB[cleanName]; 
-            } else { 
-                delete doneDB[rKey]; 
-                delete doneDB[rKey+"_score"]; 
-                delete wrongDB[cleanName]; 
-                delete perfectDB[rKey]; 
-                delete tryDB[cleanName]; 
             } 
             localStorage.setItem('woojin_done_v1', JSON.stringify(doneDB)); 
             localStorage.setItem('woojin_wrong_v3', JSON.stringify(wrongDB)); 
@@ -686,9 +734,39 @@
 
     function renderMenu() {
         checkDayRollover();
-        const studyGrid = document.getElementById('studyGrid'), reviewGrid = document.getElementById('reviewGrid');
-        studyGrid.innerHTML = ''; reviewGrid.innerHTML = '';
-        
+        const studyGrid = document.getElementById('studyGrid');
+        studyGrid.innerHTML = '';
+
+        // 🔄 오늘의 오답 (학습 전에 먼저)
+        const poolCount = buildReviewPool().length;
+        const rDone = reviewDoneToday();
+        const gate = !rDone && poolCount > 0;
+        if (poolCount > 0 || rDone) {
+            const todayCount = rDone ? 0 : pickTodayReview(false).length;
+            const rScore = doneDB[REVIEW_KEY + "_score"];
+            const r = document.createElement('div'); r.className = 'mode-card review-card' + (rDone ? ' locked' : '');
+            r.innerHTML = `
+                <div class="delete-btn">×</div>
+                <div class="icon-area">🔄</div>
+                <div class="title">오늘의 오답</div>
+                ${rDone ? '<div class="info-badge">✅ 오늘 완료</div>' : `<div class="info-badge">📋 오늘 ${todayCount}쌍</div>`}
+                <div class="info-badge">📚 쌓인 오답 ${poolCount}개</div>
+                <div class="info-badge">🎯 ${rScore !== undefined && rDone ? rScore + '%' : '미완료'}</div>
+            `;
+            r.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, REVIEW_ID, 'review'); };
+            r.onclick = () => {
+                if (rDone) { showToast("오늘의 오답은 끝났어요! 😊\n이제 학습을 해봐요!", 'success'); return; }
+                const items = pickTodayReview(true);
+                if (items.length === 0) { showToast("복습할 게 없어요! ✨", 'success'); return; }
+                state.isPerfect = true; currentActiveTitle = REVIEW_ID;
+                if (!bgm.src) { setRandomBGM(); }
+                if (bgm.paused && document.getElementById('musicIcon').innerText === '🎵') { bgm.play().catch(e => {}); }
+                sessionStats = { trials: 0, hits: 0 };
+                startGame(REVIEW_ID, items, true);
+            };
+            studyGrid.appendChild(r);
+        }
+
         // 📖 학습 모드
         smartSort([...gameData], "_study").forEach((mode, idx) => { 
             const cleanName = mode.title.trim(); const sKey = cleanName + "_study";
@@ -704,7 +782,7 @@
                 currentItemCount !== lastRecordedCount
             );
 
-            const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : ''); 
+            const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : '') + (gate && !isLocked ? ' gated' : ''); 
             d.innerHTML = `
                 ${hasUpdate ? '<div class="update-badge">NEW</div>' : ''}
                 <div class="delete-btn">×</div>
@@ -717,6 +795,7 @@
             d.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'study'); };
             d.onclick = () => { 
                 if (isLocked) { showToast("내일 또 만나요! 😊", 'success'); return; } 
+                if (reviewPending()) { showToast("먼저 🔄 오늘의 오답부터 풀어요! ☝️", 'info'); return; }
                 if (idx > 0) { 
                     showToast("첫 번째 과목부터 먼저 완료해야 해요! ☝️", 'info'); 
                     return; 
@@ -729,50 +808,16 @@
             }; 
             studyGrid.appendChild(d); 
         });
-
-        // 🔄 복습 모드
-        smartSort([...gameData], "_review").forEach((mode) => { 
-            const cleanName = mode.title.trim(); const rKey = cleanName + "_review";
-            const rItems = wrongDB[cleanName] || [], isLocked = (dailyLimitDB.counts[rKey] || 0) >= 2; 
-            const rScore = doneDB[rKey + "_score"];
-            const r = document.createElement('div'); r.className = 'mode-card' + (isLocked ? ' locked' : ''); 
-            r.style.background = isLocked ? "#94a3b8" : "#475569"; 
-            const perfectCount = perfectDB[rKey] || 0;
-            
-            r.innerHTML = `
-                <div class="delete-btn">×</div>
-                <div class="icon-area">${escapeHTML(mode.icon)}</div>
-                <div class="title">${escapeHTML(cleanName)}</div>
-                <div class="info-badge">📋 ${rItems.length}쌍</div>
-                <div class="info-badge">🥇 ${perfectCount} / 5회</div>
-                <div class="info-badge">🚀 도전: ${tryDB[cleanName] || 0}회</div>
-                <div class="info-badge">📅 ${doneDB[rKey] || "미완료"}</div>
-                <div class="info-badge">🎯 ${rScore !== undefined ? rScore + '%' : '미완료'}</div>
-            `; 
-            r.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'review'); };
-            r.onclick = () => { 
-                if (isLocked) { showToast("내일 또 만나요! 😊", 'success'); return; } 
-                state.isPerfect = true; currentActiveTitle = cleanName; 
-                if (!bgm.src) { setRandomBGM(); } 
-                if (bgm.paused && document.getElementById('musicIcon').innerText === '🎵') { bgm.play().catch(e => {}); } 
-                sessionStats = { trials: 0, hits: 0 }; 
-                if(rItems.length > 0) startGame(cleanName, rItems, true); 
-                else showToast("복습할 게 없어요! ✨", 'success'); 
-            }; 
-            reviewGrid.appendChild(r); 
-        }); 
     }
 
     function startGame(title, items, isReview) { 
-        window.isReviewMode = isReview; combo = 0; bestCombo = 0; updateComboUI(); 
+        window.isReviewMode = isReview; combo = 0; bestCombo = 0; updateComboUI(); reviewMissed = new Set(); reviewGraduated = 0; 
         window.currentMatchCount = items.length; 
         document.getElementById('mainPage').style.display = 'none'; 
         document.getElementById('gamePage').style.display = 'flex'; 
         document.getElementById('topHomeBtn').style.visibility = 'hidden'; 
 
-        if (!isReview) {
-            localStorage.setItem('woojin_study_playing', JSON.stringify({ active: true, title: title }));
-        }
+        localStorage.setItem('woojin_study_playing', JSON.stringify({ active: true, title: title }));
 
         const sortedItems = [...items].sort(() => Math.random() - 0.5), distributed = []; 
         let pool = [...sortedItems]; 
@@ -799,7 +844,7 @@
 
     function renderPage(title) { 
         const totalPages = Math.ceil(allCurrentItems.length / 10); 
-        document.getElementById('gameTitle').innerText = (window.isReviewMode ? "🔄 " : "") + title; 
+        document.getElementById('gameTitle').innerText = (window.isReviewMode ? "🔄 " : "") + (title === REVIEW_ID ? "오늘의 오답" : title); 
         document.getElementById('pageIndicator').innerText = `${currentPage + 1} / ${totalPages}`; 
         pagePairs = allCurrentItems.slice(currentPage * 10, (currentPage + 1) * 10); 
         const tCol = document.getElementById('termsColumn'), dCol = document.getElementById('definitionsColumn'); 
@@ -855,6 +900,7 @@
                 playSound('correct'); 
                 t.el.className = 'card matched'; 
                 d.el.className = 'card matched'; 
+                if (window.isReviewMode && t.item._s && !reviewMissed.has(rvKey(t.item._s, t.item.t, t.item.d))) graduatePair(t.item);
                 state.coins++; 
                 state.totalMatchedCount++;
                 combo++; if (combo > bestCombo) bestCombo = combo; updateComboUI();
@@ -877,17 +923,15 @@
                         const finalScore = Math.round((sessionStats.hits / sessionStats.trials) * 100); 
                         doneDB[key + "_score"] = finalScore; 
                         if(window.isReviewMode) { 
-                            tryDB[cleanName] = (tryDB[cleanName] || 0) + 1; 
-                            localStorage.setItem('woojin_try_v1', JSON.stringify(tryDB)); 
+                            allCurrentItems.forEach(it => { if (it._s) reviewSeen[rvKey(it._s, it.t, it.d)] = Date.now(); });
+                            localStorage.setItem('woojin_review_seen_v1', JSON.stringify(reviewSeen));
                         } 
                         doneDB[key] = dateStr; 
                         localStorage.setItem('woojin_done_v1', JSON.stringify(doneDB)); 
                         dailyLimitDB.counts[key] = (dailyLimitDB.counts[key] || 0) + 1; 
                         localStorage.setItem('woojin_daily_limit_v3', JSON.stringify(dailyLimitDB));
 
-                        if (!window.isReviewMode) {
-                            localStorage.removeItem('woojin_study_playing');
-                        }
+                        localStorage.removeItem('woojin_study_playing');
 
                         if(!window.isReviewMode) { 
                             lastCountsDB[cleanName] = window.currentMatchCount || 0; 
@@ -896,26 +940,16 @@
                         
                         if(state.isPerfect) { 
                             if(window.isReviewMode) { 
-                                perfectDB[key] = (perfectDB[key] || 0) + 1; 
-                                if(perfectDB[key] >= 5) { 
-                                    state.coins += 50; 
-                                    animateCoinIncrease(50); saveWalletLocal(); 
-                                    showToast(`🔥 역시 우진이야!\n[${cleanName}] 5회 만점 달성!\n보너스 50코인 획득! 🪙`, "success"); 
-                                    delete wrongDB[cleanName]; 
-                                    delete tryDB[cleanName]; 
-                                    perfectDB[key] = 0; 
-                                    localStorage.setItem('woojin_wrong_v3', JSON.stringify(wrongDB)); 
-                                    localStorage.setItem('woojin_try_v1', JSON.stringify(tryDB)); 
-                                } else { 
-                                    showToast(`💯 [${cleanName}] 백점 만점!\n(만점 누적: ${perfectDB[key]}/5회)`, "success"); 
-                                } 
+                                state.coins += 50; 
+                                animateCoinIncrease(50); saveWalletLocal(); 
+                                showToast(`💯 우진이 최고! 오답 정복 성공!\n🎓 ${reviewGraduated}개 졸업! 복습 50코인 획득! 🪙`, "success"); 
                             } else { 
                                 state.coins += 50; 
                                 animateCoinIncrease(50); saveWalletLocal(); 
                                 showToast(`💯 우진이 최고! 만점 성공!\n공부 50코인 획득! 🪙`, "success"); 
                             } 
                         } else { 
-                            showToast(`👍 [${cleanName}] 완료!`, "info"); 
+                            showToast(window.isReviewMode ? `👍 오늘의 오답 완료!\n🎓 ${reviewGraduated}개 졸업!` : `👍 [${cleanName}] 완료!`, "info"); 
                         } 
                         localStorage.setItem('woojin_perfect_v1', JSON.stringify(perfectDB)); 
                         if (bestCombo >= COMBO_STEP) showToast(`🔥 최고 ${bestCombo}콤보!`, 'info');
@@ -927,6 +961,9 @@
                 t.el.classList.add('wrong-impact'); 
                 d.el.classList.add('wrong-impact'); 
                 state.isPerfect = false; combo = 0; updateComboUI(); 
+                if (window.isReviewMode) {
+                    [t.item, d.item].forEach(it => { if (it._s) reviewMissed.add(rvKey(it._s, it.t, it.d)); });
+                }
                 if(!window.isReviewMode) { 
                     const activeTitle = document.getElementById('gameTitle').innerText.replace("🔄 ", "").trim(); 
                     if(!wrongDB[activeTitle]) wrongDB[activeTitle] = []; 

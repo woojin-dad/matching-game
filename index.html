@@ -738,6 +738,7 @@
         studyGrid.innerHTML = '';
 
         // 🔄 오늘의 오답 (학습 전에 먼저)
+        let lateCard = null; // 완료한 오늘의 오답은 맨 뒤로
         const poolCount = buildReviewPool().length;
         const rDone = reviewDoneToday();
         const gate = !rDone && poolCount > 0;
@@ -764,7 +765,7 @@
                 sessionStats = { trials: 0, hits: 0 };
                 startGame(REVIEW_ID, items, true);
             };
-            studyGrid.appendChild(r);
+            if (rDone) lateCard = r; else studyGrid.appendChild(r);
         }
 
         // 📖 학습 모드
@@ -782,7 +783,7 @@
                 currentItemCount !== lastRecordedCount
             );
 
-            const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : '') + (gate && !isLocked ? ' gated' : ''); 
+            const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : ''); 
             d.innerHTML = `
                 ${hasUpdate ? '<div class="update-badge">NEW</div>' : ''}
                 <div class="delete-btn">×</div>
@@ -808,6 +809,7 @@
             }; 
             studyGrid.appendChild(d); 
         });
+        if (lateCard) studyGrid.appendChild(lateCard);
     }
 
     function startGame(title, items, isReview) { 

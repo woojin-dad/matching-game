@@ -339,6 +339,9 @@
         else if (type === 'wrong') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now); gain.gain.setValueAtTime(0.3, now); gain.gain.linearRampToValueAtTime(0, now + 0.2); osc.start(now); osc.stop(now + 0.2); }
         else if (type === 'tick') { osc.type = 'sine'; osc.frequency.setValueAtTime(800, now); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05); osc.start(now); osc.stop(now + 0.05); } 
         else if (type === 'combo') { const notes = [659.25, 783.99, 1046.50]; notes.forEach((freq, i) => { const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.07); g.gain.setValueAtTime(0.35, now + i * 0.07); g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.07 + 0.25); o.start(now + i * 0.07); o.stop(now + i * 0.07 + 0.25); }); }
+        else if (type === 'perfect') { const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51]; notes.forEach((freq, i) => { const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); const len = (i === notes.length - 1) ? 0.7 : 0.3; o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.09); g.gain.setValueAtTime(0.45, now + i * 0.09); g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.09 + len); o.start(now + i * 0.09); o.stop(now + i * 0.09 + len); }); }
+        else if (type === 'done') { const notes = [659.25, 880]; notes.forEach((freq, i) => { const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.type = 'sine'; o.frequency.setValueAtTime(freq, now + i * 0.16); g.gain.setValueAtTime(0.45, now + i * 0.16); g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.16 + 0.45); o.start(now + i * 0.16); o.stop(now + i * 0.16 + 0.45); }); }
+        else if (type === 'blocked') { osc.type = 'sine'; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(190, now + 0.18); gain.gain.setValueAtTime(0.35, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2); osc.start(now); osc.stop(now + 0.2); }
         else if (type === 'master') { const notes = [523.25, 659.25, 783.99, 1046.50]; notes.forEach((freq, i) => { const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.type = 'sine'; o.frequency.setValueAtTime(freq, now + i * 0.1); g.gain.setValueAtTime(0.5, now + i * 0.1); g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.4); o.start(now + i * 0.1); o.stop(now + i * 0.1 + 0.4); }); }
     }
 
@@ -840,10 +843,10 @@
             d.innerHTML = skCard(skColor(cleanName), escapeHTML(mode.icon), escapeHTML(cleanName), `${currentItemCount}쌍`, doneDB[sKey] ? shortDate(doneDB[sKey]) : '미완료', sScore, isLocked, hasUpdate);
             d.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'study'); };
             d.onclick = () => { 
-                if (isLocked) { showToast("내일 또 만나요! 😊", 'success'); return; } 
-                if (reviewPending()) { showToast("먼저 🔄 오늘의 오답부터 풀어요! ☝️", 'info'); return; }
+                if (isLocked) { playSound('blocked'); showToast("내일 또 만나요! 😊", 'success'); return; } 
+                if (reviewPending()) { playSound('blocked'); showToast("먼저 🔄 오늘의 오답부터 풀어요! ☝️", 'info'); return; }
                 if (idx > 0) { 
-                    showToast("첫 번째 과목부터 먼저 완료해야 해요! ☝️", 'info'); 
+                    playSound('blocked'); showToast("첫 번째 과목부터 먼저 완료해야 해요! ☝️", 'info'); 
                     return; 
                 }
                 state.isPerfect = true; currentActiveTitle = cleanName; 
@@ -989,13 +992,16 @@
                             if(window.isReviewMode) { 
                                 state.coins += 50; 
                                 animateCoinIncrease(50); saveWalletLocal(); 
+                                playSound('perfect');
                                 showToast(`💯 우진이 최고! 오답 정복 성공!\n🎓 ${reviewGraduated}개 졸업! 복습 50코인 획득! 🪙`, "success"); 
                             } else { 
                                 state.coins += 50; 
                                 animateCoinIncrease(50); saveWalletLocal(); 
+                                playSound('perfect');
                                 showToast(`💯 우진이 최고! 만점 성공!\n공부 50코인 획득! 🪙`, "success"); 
                             } 
                         } else { 
+                            playSound('done');
                             showToast(window.isReviewMode ? `👍 오늘의 오답 완료!\n🎓 ${reviewGraduated}개 졸업!` : `👍 [${cleanName}] 완료!`, "info"); 
                         } 
                         localStorage.setItem('woojin_perfect_v1', JSON.stringify(perfectDB)); 

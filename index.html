@@ -667,7 +667,7 @@
                 if (!row[0] || !row[2]) return null; 
                 const rawData = row[2].trim().endsWith(';') ? row[2] : row[2] + ';'; 
                 const items = rawData.split(';').map(i => { const idx = i.indexOf('/'); if (idx < 0) return null; const t = i.slice(0, idx).trim(), d = i.slice(idx + 1).trim(); return (t && d) ? { t, d } : null; }).filter(i => i); 
-                return items.length > 0 ? { title: row[0].trim(), icon: (row[1] || "📚").trim(), items } : null; 
+                return items.length > 0 ? { title: row[0].trim(), icon: (row[1] || "").trim() || autoIcon(row[0].trim()), items } : null; 
             }).filter(d => d); 
             renderMenu(); 
 
@@ -748,6 +748,29 @@
         if (!document.hidden && document.getElementById('mainPage').style.display !== 'none') renderMenu();
     });
 
+    // 🎨 시트의 아이콘(B열)이 비어 있으면 과목 이름의 단어로 어울리는 이모지를 자동 선택 (B열에 직접 넣으면 그게 우선)
+    const AUTO_ICONS = [
+        [['박물관'], '🏛️'], [['지도', '위치', '방위', '지형'], '🗺️'], [['교통', '자동차', '도로', '철도', '비행기'], '🚌'],
+        [['통신', '전화', '인터넷', '방송', '정보'], '📡'], [['시장', '가게', '장터', '상점'], '🛒'],
+        [['경제', '화폐', '소비', '생산', '돈', '무역', '저축'], '💰'], [['직업', '일터'], '👷'],
+        [['건강', '위생'], '💪'], [['날씨', '기후', '계절'], '⛅'], [['환경', '자연', '오염', '생태'], '🌳'], [['산지', '산과', '산맥', '산악', '산림', '산촌', '고원', '평야'], '⛰️'],
+        [['바다', '해양', '어촌', '갯벌', '섬'], '🌊'], [['하천', '호수', '강물', '물의 순환'], '💧'],
+        [['농촌', '농사', '농업', '논밭', '곡식', '벼'], '🌾'], [['도시', '도심'], '🏙️'], [['고장', '마을', '지역', '동네'], '🏘️'],
+        [['옛날', '역사', '조상', '유물', '문화재', '유적', '선사'], '🏺'], [['전통', '민속', '명절', '놀이'], '🎎'],
+        [['음식', '먹거리', '식생활'], '🍚'], [['옷', '의복', '의생활'], '👘'], [['주거', '가옥', '주생활', '우리 집', '집의'], '🏠'],
+        [['가족', '친척', '가정'], '👪'], [['학교', '교실'], '🏫'], [['정부', '법률', '헌법', '법원', '규칙', '선거', '정치', '민주', '시민', '권리', '의무'], '⚖️'],
+        [['국가', '나라', '세계', '국기', '외국', '대한민국', '우리나라'], '🌏'], [['인구', '사람들'], '👥'],
+        [['안전', '재난', '지진', '홍수', '태풍'], '🚨'], [['에너지', '전기', '자원'], '⚡'], [['과학', '기술', '발명'], '🔬'],
+        [['수학', '셈', '숫자'], '➗'], [['국어', '한자', '낱말', '글자', '글쓰기', '한글', '독서', '받아쓰기'], '📖'], [['영어', '영단어', '파닉스'], '🔤'],
+        [['음악', '노래'], '🎵'], [['미술', '그림'], '🎨'], [['체육', '운동', '스포츠'], '⚽'], [['몸', '체력'], '💪'],
+    ];
+    const AUTO_FALLBACK = ['📚', '📝', '✏️', '🧠', '⭐', '🔖', '🎯', '🧩'];
+    function autoIcon(title) {
+        const t = String(title || '');
+        for (const [keys, emoji] of AUTO_ICONS) { if (keys.some(k => t.includes(k))) return emoji; }
+        let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 997;
+        return AUTO_FALLBACK[h % AUTO_FALLBACK.length];
+    }
     const SK_COLORS = ['#BFE3F5', '#CDECC0', '#FFD9A8', '#E3D2F5', '#FFF0A6', '#F8C8DC'];
     function skColor(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 997; return SK_COLORS[h % SK_COLORS.length]; }
     function shortDate(v) {

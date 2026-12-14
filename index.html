@@ -35,16 +35,22 @@
         .category-title { font-size: 1.5rem; font-weight: 900; margin-bottom: 18px; margin-top: 20px; color: #374151; border-left: 6px solid; padding-left: 12px; }
         .mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; padding-bottom: 40px; justify-content: center; justify-items: center; }
         
-        .mode-card { position: relative; background: #3C1E1E; color: #FEE500; width: 100%; max-width: 160px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; cursor: pointer; transition: transform 0.1s; box-shadow: 0 8px 0 #1a0d0d; padding: 20px 10px; text-align: center; -webkit-user-select: none; user-select: none; touch-action: manipulation; min-height: 280px; height: auto; }
-        .mode-card:active { transform: translateY(4px); box-shadow: 0 4px 0 #1a0d0d; }
-        .mode-card.gated { opacity: 0.55; }
-        .mode-card.review-card { background: #475569; }
-        .mode-card.review-card.locked { background: #94a3b8; }
-        .mode-card.locked { background: #94a3b8 !important; box-shadow: 0 8px 0 #64748b !important; opacity: 0.8; filter: grayscale(1); }
-        .mode-card .icon-area { font-size: 2.8rem; margin-bottom: 6px; line-height: 1; }
-        .mode-card .title { font-size: 1.15rem; font-weight: 900; margin-top: 4px; margin-bottom: 10px; line-height: 1.2; color: #FFFFFF; word-break: keep-all; }
-        
-        .info-badge { font-size: 0.95rem; font-weight: 700; background: rgba(0,0,0,0.4); color: #FEE500; padding: 4px 8px; border-radius: 10px; margin-top: 4px; width: 95%; white-space: nowrap; overflow: hidden; }
+        /* 🏷️ 스티커 스타일 카드: 두꺼운 테두리 + 색 띠 + 알약 정보 + 점수 막대 */
+        .mode-card { position: relative; background: #fff; color: #3C1E1E; width: 100%; max-width: 170px; border: 3px solid #3C1E1E; border-radius: 20px; display: flex; flex-direction: column; align-items: stretch; cursor: pointer; transition: transform 0.1s; box-shadow: 0 6px 0 #3C1E1E; text-align: center; -webkit-user-select: none; user-select: none; touch-action: manipulation; min-height: 250px; height: auto; margin-bottom: 6px; }
+        .mode-card:active { transform: translateY(4px); box-shadow: 0 2px 0 #3C1E1E; }
+        .mode-card.locked { opacity: 0.6; }
+        .mode-card .sk-band { border-bottom: 3px solid #3C1E1E; border-radius: 17px 17px 0 0; padding: 14px 0 10px; }
+        .mode-card .icon-area { font-size: 2.6rem; line-height: 1.1; }
+        .mode-card .sk-body { padding: 12px 10px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .mode-card .title { font-size: 1.1rem; font-weight: 900; line-height: 1.25; color: #3C1E1E; word-break: keep-all; }
+        .sk-pills { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+        .sk-pill { font-size: 0.8rem; font-weight: 700; background: #fff; border: 2px solid #3C1E1E; border-radius: 999px; padding: 1px 9px; color: #3C1E1E; white-space: nowrap; }
+        .sk-pill.y { background: #FEE500; }
+        .sk-bar { height: 14px; border: 2px solid #3C1E1E; border-radius: 8px; background: #fff; overflow: hidden; margin-top: auto; }
+        .sk-bar > div { height: 100%; background: #3C1E1E; }
+        .mode-card.locked .sk-bar > div { background: #16A34A; }
+        .sk-score { font-size: 0.8rem; font-weight: 700; color: #6b5a55; }
+        .sk-stamp { position: absolute; right: 8px; bottom: 62px; transform: rotate(-12deg); border: 3px solid #16A34A; color: #16A34A; font-weight: 900; font-size: 1.1rem; border-radius: 10px; padding: 2px 10px; background: #fff; }
 
         .update-badge { 
             position: absolute; top: -10px; left: -10px; background: #FF5722; color: white; 
@@ -742,6 +748,26 @@
         if (!document.hidden && document.getElementById('mainPage').style.display !== 'none') renderMenu();
     });
 
+    const SK_COLORS = ['#BFE3F5', '#CDECC0', '#FFD9A8', '#E3D2F5', '#FFF0A6', '#F8C8DC'];
+    function skColor(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 997; return SK_COLORS[h % SK_COLORS.length]; }
+    function shortDate(v) {
+        const m = String(v || '').match(/\d+/g);
+        if (!m || m.length < 3) return String(v || '');
+        return m[0].length === 4 ? (+m[1]) + '/' + (+m[2]) : (+m[0]) + '/' + (+m[1]);
+    }
+    function skCard(color, icon, title, pill1, pill2, pct, done, updateBadge) {
+        return `
+            ${updateBadge ? '<div class="update-badge">NEW</div>' : ''}
+            <div class="delete-btn">×</div>
+            <div class="sk-band" style="background:${color}"><div class="icon-area">${icon}</div></div>
+            <div class="sk-body">
+                <div class="title">${title}</div>
+                <div class="sk-pills"><span class="sk-pill y">${pill1}</span><span class="sk-pill">${pill2}</span></div>
+                <div class="sk-bar"><div style="width:${pct || 0}%"></div></div>
+                <div class="sk-score">${pct === undefined || pct === null ? '점수 -' : '점수 ' + pct + '%'}</div>
+            </div>
+            ${done ? '<div class="sk-stamp">완료</div>' : ''}`;
+    }
     function renderMenu() {
         checkDayRollover();
         const studyGrid = document.getElementById('studyGrid');
@@ -757,14 +783,7 @@
             const todayCount = rDone ? 0 : pickTodayReview(false).length;
             const rScore = doneDB[REVIEW_KEY + "_score"];
             const r = document.createElement('div'); r.className = 'mode-card review-card' + (rDone ? ' locked' : '');
-            r.innerHTML = `
-                <div class="delete-btn">×</div>
-                <div class="icon-area">🔄</div>
-                <div class="title">오늘의 오답</div>
-                ${rDone ? '<div class="info-badge">✅ 오늘 완료</div>' : `<div class="info-badge">📋 오늘 ${todayCount}쌍</div>`}
-                <div class="info-badge">📚 쌓인 오답 ${totalWrong}개</div>
-                <div class="info-badge">🎯 ${rScore !== undefined && rDone ? rScore + '%' : '미완료'}</div>
-            `;
+            r.innerHTML = skCard('#FFB3A7', '🔄', '오늘의 오답', rDone ? '오늘 완료' : `오늘 ${todayCount}쌍`, `오답 ${totalWrong}개`, rDone ? rScore : undefined, false, false);
             r.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, REVIEW_ID, 'review'); };
             r.onclick = () => {
                 if (rDone) { showToast("오늘의 오답은 끝났어요! 😊\n이제 학습을 해봐요!", 'success'); return; }
@@ -795,15 +814,7 @@
             );
 
             const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : ''); 
-            d.innerHTML = `
-                ${hasUpdate ? '<div class="update-badge">NEW</div>' : ''}
-                <div class="delete-btn">×</div>
-                <div class="icon-area">${escapeHTML(mode.icon)}</div>
-                <div class="title">${escapeHTML(cleanName)}</div>
-                <div class="info-badge">📋 ${currentItemCount}쌍</div>
-                <div class="info-badge">📅 ${doneDB[sKey] || '미완료'}</div>
-                <div class="info-badge">🎯 ${sScore !== undefined ? sScore + '%' : '미완료'}</div>
-            `; 
+            d.innerHTML = skCard(skColor(cleanName), escapeHTML(mode.icon), escapeHTML(cleanName), `${currentItemCount}쌍`, doneDB[sKey] ? shortDate(doneDB[sKey]) : '미완료', sScore, isLocked, hasUpdate);
             d.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'study'); };
             d.onclick = () => { 
                 if (isLocked) { showToast("내일 또 만나요! 😊", 'success'); return; } 

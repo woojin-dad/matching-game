@@ -254,6 +254,7 @@
     let reviewSeen = JSON.parse(localStorage.getItem('woojin_review_seen_v1')) || {};
     let reviewToday = JSON.parse(localStorage.getItem('woojin_review_today_v1')) || { date: "", keys: [] };
     let wrongDates = JSON.parse(localStorage.getItem('woojin_wrong_date_v1')) || {}; // 오답이 마지막으로 틀린 날 (오늘 틀린 건 내일부터 출제)
+    let wrongStamps = JSON.parse(localStorage.getItem('woojin_wrong_stamp_v1')) || {}; // 마지막으로 틀린 시각(오래된 순 정렬용, 없으면 가장 오래된 것)
     let reviewMissed = new Set(), reviewGraduated = 0;
     const rvKey = (s, t, d) => s + "\u0001" + t + "\u0001" + d;
     function buildReviewPool(includeToday) {
@@ -276,8 +277,8 @@
             if (kept.length > 0) return kept;
         }
         const picked = pool
-            .map(p => ({ p, seen: reviewSeen[rvKey(p._s, p.t, p.d)] || 0, r: Math.random() }))
-            .sort((a, b) => (a.seen - b.seen) || (a.r - b.r))
+            .map(p => ({ p, seen: reviewSeen[rvKey(p._s, p.t, p.d)] || 0, stamp: wrongStamps[rvKey(p._s, p.t, p.d)] || 0, r: Math.random() }))
+            .sort((a, b) => (a.seen - b.seen) || (a.stamp - b.stamp) || (a.r - b.r))
             .slice(0, REVIEW_MAX).map(x => x.p);
         if (commit) {
             reviewToday = { date: todayStr, keys: picked.map(p => rvKey(p._s, p.t, p.d)) };
@@ -294,6 +295,8 @@
         if (next.length === 0) delete wrongDB[item._s]; else wrongDB[item._s] = next;
         reviewGraduated++;
         delete wrongDates[rvKey(item._s, item.t, item.d)];
+        delete wrongStamps[rvKey(item._s, item.t, item.d)];
+        localStorage.setItem('woojin_wrong_stamp_v1', JSON.stringify(wrongStamps));
         localStorage.setItem('woojin_wrong_date_v1', JSON.stringify(wrongDates));
         localStorage.setItem('woojin_wrong_v3', JSON.stringify(wrongDB));
     }
@@ -469,7 +472,8 @@
         document.getElementById('btnOk').onclick = () => { 
             const sKey = cleanName + "_study", rKey = cleanName + "_review"; 
             if (type === 'review') {
-                wrongDB = {}; wrongDates = {}; reviewSeen = {};
+                wrongDB = {}; wrongDates = {}; wrongStamps = {}; reviewSeen = {};
+                localStorage.setItem('woojin_wrong_stamp_v1', JSON.stringify(wrongStamps));
                 localStorage.setItem('woojin_wrong_date_v1', JSON.stringify(wrongDates)); reviewToday = { date: "", keys: [] };
                 delete doneDB[REVIEW_KEY]; delete doneDB[REVIEW_KEY + "_score"];
                 delete dailyLimitDB.counts[REVIEW_KEY];
@@ -983,7 +987,8 @@
                     if(!wrongDB[activeTitle].some(w => w.t === d.item.t)) { 
                         wrongDB[activeTitle].push(d.item); 
                     } 
-                    [t.item, d.item].forEach(it => { wrongDates[rvKey(activeTitle, it.t, it.d)] = todayStr; });
+                    [t.item, d.item].forEach(it => { wrongDates[rvKey(activeTitle, it.t, it.d)] = todayStr; wrongStamps[rvKey(activeTitle, it.t, it.d)] = Date.now(); });
+                    localStorage.setItem('woojin_wrong_stamp_v1', JSON.stringify(wrongStamps));
                     localStorage.setItem('woojin_wrong_date_v1', JSON.stringify(wrongDates));
                     const afterCount = wrongDB[activeTitle].length; 
                     if (beforeCount < afterCount) { 

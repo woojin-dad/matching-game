@@ -253,14 +253,17 @@
     const REVIEW_ID = "__오늘의오답", REVIEW_KEY = REVIEW_ID + "_review", REVIEW_MAX = 20;
     let reviewSeen = JSON.parse(localStorage.getItem('woojin_review_seen_v1')) || {};
     let reviewToday = JSON.parse(localStorage.getItem('woojin_review_today_v1')) || { date: "", keys: [] };
+    let wrongDates = JSON.parse(localStorage.getItem('woojin_wrong_date_v1')) || {}; // 오답이 마지막으로 틀린 날 (오늘 틀린 건 내일부터 출제)
     let reviewMissed = new Set(), reviewGraduated = 0;
     const rvKey = (s, t, d) => s + "\u0001" + t + "\u0001" + d;
-    function buildReviewPool() {
+    function buildReviewPool(includeToday) {
         const pool = [];
         gameData.forEach(m => {
             const s = m.title.trim();
             (wrongDB[s] || []).forEach(w => {
-                if (m.items.some(i => i.t === w.t && i.d === w.d)) pool.push({ t: w.t, d: w.d, _s: s });
+                if (!m.items.some(i => i.t === w.t && i.d === w.d)) return;
+                if (!includeToday && wrongDates[rvKey(s, w.t, w.d)] === todayStr) return; // 오늘 틀린 쌍은 내일부터
+                pool.push({ t: w.t, d: w.d, _s: s });
             });
         });
         return pool;
@@ -290,6 +293,8 @@
         if (next.length === list.length) return;
         if (next.length === 0) delete wrongDB[item._s]; else wrongDB[item._s] = next;
         reviewGraduated++;
+        delete wrongDates[rvKey(item._s, item.t, item.d)];
+        localStorage.setItem('woojin_wrong_date_v1', JSON.stringify(wrongDates));
         localStorage.setItem('woojin_wrong_v3', JSON.stringify(wrongDB));
     }
 
@@ -459,12 +464,13 @@
         if(e) { e.preventDefault(); e.stopPropagation(); } 
         const modeName = (type === 'study' ? '학습' : '복습'); 
         const cleanName = title.trim(); 
-        if (type === 'review') showToast(`⚠️ 쌓인 오답 ${buildReviewPool().length}개와\n오늘의 오답 기록을 모두 지울까요?`, 'confirm');
+        if (type === 'review') showToast(`⚠️ 쌓인 오답 ${buildReviewPool(true).length}개와\n오늘의 오답 기록을 모두 지울까요?`, 'confirm');
         else showToast(`⚠️ ${cleanName}의\n${modeName} 기록을 지울까요?`, 'confirm'); 
         document.getElementById('btnOk').onclick = () => { 
             const sKey = cleanName + "_study", rKey = cleanName + "_review"; 
             if (type === 'review') {
-                wrongDB = {}; reviewSeen = {}; reviewToday = { date: "", keys: [] };
+                wrongDB = {}; wrongDates = {}; reviewSeen = {};
+                localStorage.setItem('woojin_wrong_date_v1', JSON.stringify(wrongDates)); reviewToday = { date: "", keys: [] };
                 delete doneDB[REVIEW_KEY]; delete doneDB[REVIEW_KEY + "_score"];
                 delete dailyLimitDB.counts[REVIEW_KEY];
                 localStorage.setItem('woojin_review_seen_v1', JSON.stringify(reviewSeen));
@@ -740,6 +746,7 @@
         // 🔄 오늘의 오답 (학습 전에 먼저)
         let lateCard = null; // 완료한 오늘의 오답은 맨 뒤로
         const poolCount = buildReviewPool().length;
+        const totalWrong = buildReviewPool(true).length;
         const rDone = reviewDoneToday();
         const gate = !rDone && poolCount > 0;
         if (poolCount > 0 || rDone) {
@@ -751,7 +758,7 @@
                 <div class="icon-area">🔄</div>
                 <div class="title">오늘의 오답</div>
                 ${rDone ? '<div class="info-badge">✅ 오늘 완료</div>' : `<div class="info-badge">📋 오늘 ${todayCount}쌍</div>`}
-                <div class="info-badge">📚 쌓인 오답 ${poolCount}개</div>
+                <div class="info-badge">📚 쌓인 오답 ${totalWrong}개</div>
                 <div class="info-badge">🎯 ${rScore !== undefined && rDone ? rScore + '%' : '미완료'}</div>
             `;
             r.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, REVIEW_ID, 'review'); };
@@ -976,6 +983,8 @@
                     if(!wrongDB[activeTitle].some(w => w.t === d.item.t)) { 
                         wrongDB[activeTitle].push(d.item); 
                     } 
+                    [t.item, d.item].forEach(it => { wrongDates[rvKey(activeTitle, it.t, it.d)] = todayStr; });
+                    localStorage.setItem('woojin_wrong_date_v1', JSON.stringify(wrongDates));
                     const afterCount = wrongDB[activeTitle].length; 
                     if (beforeCount < afterCount) { 
                         delete doneDB[activeTitle + "_review_score"]; 

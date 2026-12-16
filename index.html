@@ -256,7 +256,7 @@
     let lastCountsDB = JSON.parse(localStorage.getItem('woojin_last_counts_v1')) || {};
 
     // 🔄 오늘의 오답: 모든 과목의 오답을 모아 하루 최대 20쌍, 끝내야 학습이 열림
-    const REVIEW_ID = "__오늘의오답", REVIEW_KEY = REVIEW_ID + "_review", REVIEW_MAX = 20;
+    const REVIEW_ID = "__오늘의오답", REVIEW_KEY = REVIEW_ID + "_review", REVIEW_MAX = 20, REVIEW_EXTRA_BONUS = 20;
     let reviewSeen = JSON.parse(localStorage.getItem('woojin_review_seen_v1')) || {};
     let reviewToday = JSON.parse(localStorage.getItem('woojin_review_today_v1')) || { date: "", keys: [] };
     let wrongDates = JSON.parse(localStorage.getItem('woojin_wrong_date_v1')) || {}; // 오답이 마지막으로 틀린 날 (오늘 틀린 건 내일부터 출제)
@@ -291,6 +291,31 @@
             localStorage.setItem('woojin_review_today_v1', JSON.stringify(reviewToday));
         }
         return picked;
+    }
+    // 💪 한 번 더: 오늘 몫(20쌍)을 끝낸 뒤 남은 오답이 있으면 선택으로 더 풀기 (보너스 코인 20, 중간에 나가도 벌 없음)
+    function pickExtraReview() {
+        return buildReviewPool()
+            .map(p => ({ p, seen: reviewSeen[rvKey(p._s, p.t, p.d)] || 0, stamp: wrongStamps[rvKey(p._s, p.t, p.d)] || 0, r: Math.random() }))
+            .sort((a, b) => (a.seen - b.seen) || (a.stamp - b.stamp) || (a.r - b.r))
+            .slice(0, REVIEW_MAX).map(x => x.p);
+    }
+    function askExtraReview() {
+        const left = buildReviewPool().length;
+        if (left <= 0) return;
+        clearTimeout(window.autoCloseTimer);
+        showToast(`💪 한 번 더 해볼까요?\n(남은 오답 ${left}개)`, 'confirm');
+        document.getElementById('btnOk').innerText = '한 번 더';
+        document.querySelector('#popupBtnArea .btn-cancel').innerText = '그만할래요';
+        document.getElementById('btnOk').onclick = () => { closeResetPopup(); startExtraReview(); };
+    }
+    function startExtraReview() {
+        const items = pickExtraReview();
+        if (items.length === 0) return;
+        state.isPerfect = true; currentActiveTitle = REVIEW_ID;
+        if (!bgm.src) { setRandomBGM(); }
+        if (bgm.paused && document.getElementById('musicIcon').innerText === '🎵') { bgm.play().catch(e => {}); }
+        sessionStats = { trials: 0, hits: 0 };
+        startGame(REVIEW_ID, items, true, true);
     }
     function reviewDoneToday() { return (dailyLimitDB.counts[REVIEW_KEY] || 0) >= 1; }
     function reviewPending() { return !reviewDoneToday() && buildReviewPool().length > 0; }
@@ -473,7 +498,11 @@
         } 
     }
 
-    function closeResetPopup() { document.getElementById('resetPopup').classList.remove('show'); }
+    function closeResetPopup() {
+        document.getElementById('resetPopup').classList.remove('show');
+        document.getElementById('btnOk').innerText = '확인';
+        const c = document.querySelector('#popupBtnArea .btn-cancel'); if (c) c.innerText = '취소';
+    }
     
     function openResetPopup(e, title, type) { 
         if(e) { e.preventDefault(); e.stopPropagation(); } 
@@ -815,7 +844,10 @@
             r.innerHTML = skCard('#FFB3A7', '🔄', '오늘의 오답', rDone ? '오늘 완료' : `오늘 ${todayCount}쌍`, `오답 ${totalWrong}개`, rDone ? rScore : undefined, false, false);
             r.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, REVIEW_ID, 'review'); };
             r.onclick = () => {
-                if (rDone) { showToast("오늘의 오답은 끝났어요! 😊\n이제 학습을 해봐요!", 'success'); return; }
+                if (rDone) {
+                    if (buildReviewPool().length > 0) { askExtraReview(); return; }
+                    showToast("오늘의 오답은 끝났어요! 😊\n이제 학습을 해봐요!", 'success'); return;
+                }
                 const items = pickTodayReview(true);
                 if (items.length === 0) { showToast("복습할 게 없어요! ✨", 'success'); return; }
                 state.isPerfect = true; currentActiveTitle = REVIEW_ID;
@@ -863,15 +895,16 @@
         if (lateCard) studyGrid.appendChild(lateCard);
     }
 
-    function startGame(title, items, isReview) { 
+    function startGame(title, items, isReview, isExtra) { 
         playSound('start');
+        window.isExtraReview = !!isExtra;
         window.isReviewMode = isReview; combo = 0; bestCombo = 0; updateComboUI(); reviewMissed = new Set(); reviewGraduated = 0; 
         window.currentMatchCount = items.length; 
         document.getElementById('mainPage').style.display = 'none'; 
         document.getElementById('gamePage').style.display = 'flex'; 
         document.getElementById('topHomeBtn').style.visibility = 'hidden'; 
 
-        localStorage.setItem('woojin_study_playing', JSON.stringify({ active: true, title: title }));
+        if (!window.isExtraReview) localStorage.setItem('woojin_study_playing', JSON.stringify({ active: true, title: title }));
 
         const sortedItems = [...items].sort(() => Math.random() - 0.5), distributed = []; 
         let pool = [...sortedItems]; 
@@ -975,14 +1008,15 @@
                         const cleanName = currentActiveTitle; 
                         const key = cleanName + (window.isReviewMode ? "_review" : "_study"); 
                         const finalScore = Math.round((sessionStats.hits / sessionStats.trials) * 100); 
-                        doneDB[key + "_score"] = finalScore; 
+                        const isExtra = !!window.isExtraReview; 
+                        if (!isExtra) doneDB[key + "_score"] = finalScore; 
                         if(window.isReviewMode) { 
                             allCurrentItems.forEach(it => { if (it._s) reviewSeen[rvKey(it._s, it.t, it.d)] = Date.now(); });
                             localStorage.setItem('woojin_review_seen_v1', JSON.stringify(reviewSeen));
                         } 
-                        doneDB[key] = dateStr; 
+                        if (!isExtra) doneDB[key] = dateStr; 
                         localStorage.setItem('woojin_done_v1', JSON.stringify(doneDB)); 
-                        dailyLimitDB.counts[key] = (dailyLimitDB.counts[key] || 0) + 1; 
+                        if (!isExtra) dailyLimitDB.counts[key] = (dailyLimitDB.counts[key] || 0) + 1; 
                         localStorage.setItem('woojin_daily_limit_v3', JSON.stringify(dailyLimitDB));
 
                         localStorage.removeItem('woojin_study_playing');
@@ -994,10 +1028,11 @@
                         
                         if(state.isPerfect) { 
                             if(window.isReviewMode) { 
-                                state.coins += 50; 
-                                animateCoinIncrease(50); saveWalletLocal(); 
+                                const bonus = isExtra ? REVIEW_EXTRA_BONUS : 50;
+                                state.coins += bonus; 
+                                animateCoinIncrease(bonus); saveWalletLocal(); 
                                 playSound('perfect');
-                                showToast(`💯 우진이 최고! 오답 정복 성공!\n🎓 ${reviewGraduated}개 졸업! 복습 50코인 획득! 🪙`, "success"); 
+                                showToast(isExtra ? `💯 한 번 더 정복 성공!\n🎓 ${reviewGraduated}개 졸업! 보너스 ${bonus}코인 🪙` : `💯 우진이 최고! 오답 정복 성공!\n🎓 ${reviewGraduated}개 졸업! 복습 50코인 획득! 🪙`, "success"); 
                             } else { 
                                 state.coins += 50; 
                                 animateCoinIncrease(50); saveWalletLocal(); 
@@ -1006,11 +1041,11 @@
                             } 
                         } else { 
                             playSound('done');
-                            showToast(window.isReviewMode ? `👍 오늘의 오답 완료!\n🎓 ${reviewGraduated}개 졸업!` : `👍 [${cleanName}] 완료!`, "info"); 
+                            showToast(window.isReviewMode ? `👍 ${isExtra ? '한 번 더' : '오늘의 오답'} 완료!\n🎓 ${reviewGraduated}개 졸업!` : `👍 [${cleanName}] 완료!`, "info"); 
                         } 
                         localStorage.setItem('woojin_perfect_v1', JSON.stringify(perfectDB)); 
                         if (bestCombo >= COMBO_STEP) showToast(`🔥 최고 ${bestCombo}콤보!`, 'info');
-                        setTimeout(() => goToMain(), 2500); 
+                        setTimeout(() => { goToMain(); if (window.isReviewMode) askExtraReview(); }, 2500); 
                     } 
                 } 
             } else { 

@@ -478,6 +478,10 @@
     
     function showToast(message, type = 'info') { 
         const popup = document.getElementById('resetPopup'); 
+        // 상태바(게이지·선물) 바로 아래에서 나오도록 위치 계산 (가리지 않게)
+        const sb = document.getElementById('statusBar');
+        const sbBottom = sb ? sb.getBoundingClientRect().bottom : 0;
+        popup.style.top = (sbBottom > 0 ? Math.round(sbBottom) + 8 : 20) + 'px';
         const text = document.getElementById('popupText'); 
         const btnArea = document.getElementById('popupBtnArea'); 
         if (popup.classList.contains('show') && (type === 'success' || type === 'info')) { 

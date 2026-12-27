@@ -33,27 +33,27 @@
         #mainPage { flex: 1; padding: 10px 5px; }
         .main-title { font-size: clamp(1.05rem, 3.2vw + 0.3rem, 1.5rem); line-height: 1.2; word-break: keep-all; font-weight: 900; color: #3C1E1E; text-shadow: 1px 1px 0 #fff; letter-spacing: -0.05em; cursor: pointer; -webkit-user-select: none; user-select: none; }
         .category-title { font-size: 1.5rem; font-weight: 900; margin-bottom: 18px; margin-top: 20px; color: #374151; border-left: 6px solid; padding-left: 12px; }
-        .mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; padding-bottom: 40px; justify-content: center; justify-items: center; }
+        .mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; padding-bottom: 40px; justify-content: center; justify-items: center; }
         
         /* 🏷️ 스티커 스타일 카드: 두꺼운 테두리 + 색 띠 + 알약 정보 + 점수 막대 */
-        .mode-card { position: relative; background: #fff; color: #3C1E1E; width: 100%; max-width: 360px; border: 3px solid #3C1E1E; border-radius: 20px; display: flex; flex-direction: column; align-items: stretch; cursor: pointer; transition: transform 0.1s; box-shadow: 0 6px 0 #3C1E1E; text-align: center; -webkit-user-select: none; user-select: none; touch-action: manipulation; min-height: 150px; height: auto; margin-bottom: 6px; }
+        .mode-card { position: relative; background: #fff; color: #3C1E1E; width: 100%; max-width: 240px; border: 3px solid #3C1E1E; border-radius: 16px; display: flex; flex-direction: column; align-items: stretch; cursor: pointer; transition: transform 0.1s; box-shadow: 0 5px 0 #3C1E1E; text-align: center; -webkit-user-select: none; user-select: none; touch-action: manipulation; min-height: 100px; height: auto; margin-bottom: 6px; }
         .mode-card:active { transform: translateY(4px); box-shadow: 0 2px 0 #3C1E1E; }
         .mode-card.locked { opacity: 0.6; }
-        .mode-card .sk-band { border-bottom: 3px solid #3C1E1E; border-radius: 17px 17px 0 0; padding: 8px 12px; min-height: 52px; display: flex; align-items: center; justify-content: center; }
-        .mode-card .title { font-size: 1.15rem; font-weight: 900; line-height: 1.25; color: #3C1E1E; word-break: keep-all; }
-        .mode-card .title.long { font-size: 1rem; }
-        .mode-card .sk-body { padding: 8px 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
-        .sk-top { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
-        .sk-count { font-size: 2.4rem; font-weight: 900; line-height: 1.1; color: #3C1E1E; }
-        .sk-count span { font-size: 0.95rem; font-weight: 900; margin-left: 1px; }
-        .sk-pill { font-size: 0.8rem; font-weight: 700; background: #fff; border: 2px solid #3C1E1E; border-radius: 999px; padding: 1px 10px; color: #3C1E1E; white-space: nowrap; }
+        .mode-card .sk-band { border-bottom: 3px solid #3C1E1E; border-radius: 13px 13px 0 0; padding: 5px 8px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+        .mode-card .title { font-size: 0.95rem; font-weight: 900; line-height: 1.25; color: #3C1E1E; word-break: keep-all; }
+        .mode-card .title.long { font-size: 0.85rem; }
+        .mode-card .sk-body { padding: 7px 9px 9px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+        .sk-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+        .sk-count { font-size: 1.35rem; font-weight: 900; line-height: 1; color: #3C1E1E; white-space: nowrap; display: flex; align-items: center; gap: 3px; }
+        .sk-count small { font-size: 0.7rem; font-weight: 900; }
+        .sk-pill { font-size: 0.68rem; font-weight: 700; background: #fff; border: 2px solid #3C1E1E; border-radius: 999px; padding: 0 7px; color: #3C1E1E; white-space: nowrap; }
         .sk-pill.y { background: #FEE500; }
-        .sk-scoreRow { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: auto; }
-        .sk-bar { flex: 1; height: 14px; border: 2px solid #3C1E1E; border-radius: 8px; background: #fff; overflow: hidden; }
+        .sk-scoreRow { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: auto; }
+        .sk-bar { flex: 1; height: 10px; border: 2px solid #3C1E1E; border-radius: 6px; background: #fff; overflow: hidden; }
         .sk-bar > div { height: 100%; background: #3C1E1E; }
         .mode-card.locked .sk-bar > div { background: #16A34A; }
-        .sk-score { font-size: 0.85rem; font-weight: 900; color: #3C1E1E; min-width: 38px; text-align: right; }
-        .sk-stamp { border: 3px solid #16A34A; color: #16A34A; font-weight: 900; font-size: 0.85rem; border-radius: 8px; padding: 0 7px; background: #fff; transform: rotate(-8deg); }
+        .sk-score { font-size: 0.75rem; font-weight: 900; color: #3C1E1E; min-width: 30px; text-align: right; }
+        .sk-stamp { border: 2px solid #16A34A; color: #16A34A; font-weight: 900; font-size: 0.65rem; border-radius: 6px; padding: 0 4px; background: #fff; transform: rotate(-8deg); }
 
         .update-badge { 
             position: absolute; top: -10px; left: -10px; background: #FF5722; color: white; 
@@ -789,8 +789,7 @@
             <div class="delete-btn">×</div>
             <div class="sk-band" style="background:${color}"><div class="title${String(title).length > 11 ? ' long' : ''}">${title}</div></div>
             <div class="sk-body">
-                <div class="sk-top"><div class="sk-count">${count}<span>쌍</span></div>${done ? '<div class="sk-stamp">완료</div>' : ''}</div>
-                <div class="sk-pills"><span class="sk-pill${pillY ? ' y' : ''}">${pill}</span></div>
+                <div class="sk-row"><div class="sk-count">${count}<small>쌍</small>${done ? '<span class="sk-stamp">완료</span>' : ''}</div><span class="sk-pill${pillY ? ' y' : ''}">${pill}</span></div>
                 <div class="sk-scoreRow"><div class="sk-bar"><div style="width:${has ? pct : 0}%"></div></div><div class="sk-score">${has ? pct + '점' : '-'}</div></div>
             </div>`;
     }
@@ -843,7 +842,7 @@
             );
 
             const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : ''); 
-            d.innerHTML = skCard(skColor(cleanName), escapeHTML(cleanName), currentItemCount, doneDB[sKey] ? (doneDB[sKey] === todayStr ? '오늘' : fmtDateKo(doneDB[sKey])) : '미완료', !!doneDB[sKey], sScore, isLocked, hasUpdate);
+            d.innerHTML = skCard(skColor(cleanName), escapeHTML(cleanName), currentItemCount, doneDB[sKey] ? fmtDateKo(doneDB[sKey]) : '미완료', !!doneDB[sKey], sScore, isLocked, hasUpdate);
             d.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'study'); };
             d.onclick = () => { 
                 if (isLocked) { playSound('blocked'); showToast("내일 또 만나요! 😊", 'success'); return; } 

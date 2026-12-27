@@ -118,9 +118,6 @@
         .admin-row { display: none; gap: 6px; flex-wrap: wrap; }
         body.admin-mode .admin-row { display: flex; }
         body.admin-mode #backupBtn, body.admin-mode #giftUseBtn { display: inline-block !important; }
-        #giftUseModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 24px; border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); z-index: 3000; width: 90%; max-width: 340px; border: 4px solid #3C1E1E; text-align: center; }
-        #giftUseModal h3 { font-size: 1.3rem; font-weight: 900; color: #3C1E1E; margin-bottom: 12px; }
-        #giftUseModal p { white-space: pre-line; font-size: 1rem; font-weight: 700; color: #4B5563; line-height: 1.5; }
         #backupModal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); z-index: 3000; width: 92%; max-width: 400px; max-height: 90vh; overflow-y: auto; border: 4px solid #3C1E1E; }
         #backupModal h3 { font-size: 1.3rem; font-weight: 900; color: #3C1E1E; margin-bottom: 12px; text-align: center; }
         .backup-main-btn { width: 100%; padding: 10px; border-radius: 12px; font-weight: 900; font-size: 1rem; background: #16A34A; color: white; border: none; box-shadow: 0 3px 0 #166534; cursor: pointer; }
@@ -160,15 +157,7 @@
     </div>
 </div>
 
-<!-- 🎁 선물 사용 확인 창 (관리자 전용) -->
-<div id="giftUseModal">
-    <h3>🎁 선물 사용</h3>
-    <p id="giftUseText"></p>
-    <div class="popup-btns" style="margin-top: 1rem;">
-        <button class="btn-confirm" id="giftUseOk" onclick="confirmGiftUse()" style="background:#16A34A;">1개 사용</button>
-        <button class="btn-cancel" onclick="closeGiftUse()">취소</button>
-    </div>
-</div>
+
 
 <!-- 💾 백업 / 복원 창 (관리자 전용) -->
 <div id="backupModal">
@@ -427,27 +416,15 @@
         } 
     }
 
-    // 🎁 선물 사용 (관리자 전용): 확인 후 1개 차감, 즉시 저장
+    // 🎁 선물 사용 (관리자 전용): 누르면 바로 1개 차감, 즉시 저장
     function openGiftUse() {
-        const txt = document.getElementById('giftUseText');
-        const ok = document.getElementById('giftUseOk');
         if (state.giftCount <= 0) {
-            txt.innerText = "사용할 선물이 없어요.\n(현재 0개)";
-            ok.style.display = 'none';
-        } else {
-            txt.innerText = "선물 1개를 사용할까요?\n(현재 " + state.giftCount + "개 → " + (state.giftCount - 1) + "개)";
-            ok.style.display = '';
+            playSound('blocked');
+            showToast("사용할 선물이 없어요. (현재 0개)", "info");
+            return;
         }
-        document.getElementById('giftUseModal').style.display = 'block';
-    }
-    function closeGiftUse() {
-        document.getElementById('giftUseModal').style.display = 'none';
-    }
-    function confirmGiftUse() {
-        if (state.giftCount <= 0) { closeGiftUse(); return; }
         state.giftCount -= 1;
         updateUI(true);
-        closeGiftUse();
         playSound('correct');
         showToast("🎁 선물 1개를 사용했어요! (남은 선물 " + state.giftCount + "개)", "success");
     }
@@ -703,11 +680,15 @@
             const text = await res.text(); 
             const rows = parseCSV(text).slice(1); 
             gameData = rows.map(row => { 
-                if (!row[0] || !row[2]) return null; 
-                const rawData = row[2].trim().endsWith(';') ? row[2] : row[2] + ';'; 
+                // 열 구성: A 제목 | B 데이터 (아이콘 열 삭제 후). 예전 형식(A 제목 | B 아이콘 | C 데이터)도 그대로 읽음
+                const oldFmt = !!(row[2] && row[2].includes('/'));
+                const dataCell = oldFmt ? row[2] : row[1];
+                if (!row[0] || !dataCell) return null; 
+                const rawData = dataCell.trim().endsWith(';') ? dataCell : dataCell + ';'; 
                 const items = rawData.split(';').map(i => { const idx = i.indexOf('/'); if (idx < 0) return null; const t = i.slice(0, idx).trim(), d = i.slice(idx + 1).trim(); return (t && d) ? { t, d } : null; }).filter(i => i); 
-                return items.length > 0 ? { title: row[0].trim(), icon: (row[1] || "").trim() || autoIcon(row[0].trim()), items } : null; 
+                return items.length > 0 ? { title: row[0].trim(), icon: oldFmt ? (row[1] || "").trim() : "", items } : null; 
             }).filter(d => d); 
+            assignAutoIcons(gameData); 
             renderMenu(); 
 
             // 탈주 깃발 검사: 게이지 30칸 차감
@@ -803,12 +784,33 @@
         [['수학', '셈', '숫자'], '➗'], [['국어', '한자', '낱말', '글자', '글쓰기', '한글', '독서', '받아쓰기'], '📖'], [['영어', '영단어', '파닉스'], '🔤'],
         [['음악', '노래'], '🎵'], [['미술', '그림'], '🎨'], [['체육', '운동', '스포츠'], '⚽'], [['몸', '체력'], '💪'],
     ];
-    const AUTO_FALLBACK = ['📚', '📝', '✏️', '🧠', '⭐', '🔖', '🎯', '🧩'];
-    function autoIcon(title) {
-        const t = String(title || '');
-        for (const [keys, emoji] of AUTO_ICONS) { if (keys.some(k => t.includes(k))) return emoji; }
-        let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 997;
-        return AUTO_FALLBACK[h % AUTO_FALLBACK.length];
+    const AUTO_FALLBACK = [
+        '📚','📝','✏️','🧠','⭐','🔖','🎯','🧩','🌟','💡','🚀','🎈','🌈','🍀','🦄','🐯','🐼','🦊','🐰','🐻','🐶','🐱','🐸','🐧','🦁','🐙','🦋','🐝','🐢','🐬',
+        '🍎','🍊','🍋','🍉','🍇','🍓','🍒','🥕','🌽','🍄','🌻','🌸','🌵','🌴','🍁','⛄','🔥','💎','👑','🏆','🥇','🎁','🎀','🎲','🎮','🎸','🥁','🎺','🚗','🚂',
+        '✈️','🚢','🛸','🌙','☀️','☁️','⚓','🔔','🔑','🧲','🔭','🧪','📐','📌','📎','🖍️','📒','🎒','🧸','🪁'
+    ];
+    function hashStr(t) { let h = 0; for (const ch of String(t || '')) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; }
+    // 아이콘 칸이 비어 있는 과목에 아이콘 배정: 키워드가 맞으면 그것, 아니면 겹치지 않게 큰 목록에서 선택
+    function assignAutoIcons(list) {
+        const used = new Set(list.filter(d => d.icon).map(d => d.icon));
+        const pending = [];
+        for (const d of list) {
+            if (d.icon) continue;
+            const t = String(d.title || '');
+            let k = '';
+            for (const [keys, emoji] of AUTO_ICONS) { if (keys.some(w => t.includes(w))) { k = emoji; break; } }
+            if (k) { d.icon = k; used.add(k); } else pending.push(d);
+        }
+        for (const d of pending) {
+            const n = AUTO_FALLBACK.length;
+            let i = hashStr(d.title) % n, pick = null;
+            for (let step = 0; step < n; step++) { const e = AUTO_FALLBACK[(i + step) % n]; if (!used.has(e)) { pick = e; break; } }
+            if (!pick) pick = AUTO_FALLBACK[i];
+            d.icon = pick; used.add(pick);
+        }
+    }
+    function autoIcon(title) { // (호환용) 단독 호출 시
+        const d = [{ title, icon: '' }]; assignAutoIcons(d); return d[0].icon;
     }
     const SK_COLORS = ['#BFE3F5', '#CDECC0', '#FFD9A8', '#E3D2F5', '#FFF0A6', '#F8C8DC'];
     function skColor(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 997; return SK_COLORS[h % SK_COLORS.length]; }

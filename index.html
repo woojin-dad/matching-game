@@ -843,7 +843,7 @@
             );
 
             const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : ''); 
-            d.innerHTML = skCard(skColor(cleanName), escapeHTML(cleanName), currentItemCount, doneDB[sKey] ? (doneDB[sKey] === todayStr ? '오늘' : fmtDateKo(doneDB[sKey])) : '미완료', !!doneDB[sKey], sScore, isLocked, hasUpdate);
+            d.innerHTML = skCard(skColor(cleanName), escapeHTML(cleanName), currentItemCount, doneDB[sKey] ? (doneDB[sKey] === todayStr ? '오늘' : fmtDateKo(doneDB[sKey])) : '미완료', !!doneDB[sKey], sScore, !!doneDB[sKey], hasUpdate);
             d.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'study'); };
             d.onclick = () => { 
                 if (isLocked) { playSound('blocked'); showToast("내일 또 만나요! 😊", 'success'); return; } 

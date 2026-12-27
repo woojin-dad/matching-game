@@ -779,7 +779,8 @@
     }
     function fmtDateKo(v) {
         const m = String(v || '').match(/\d+/g);
-        if (!m || m.length < 3) return String(v || '');
+        if (!m || m.length < 2) return String(v || '');
+        if (m.length === 2) return (+m[0]) + '월 ' + (+m[1]) + '일';   // 저장 형식 'MM/DD'
         return m[0].length === 4 ? (+m[1]) + '월 ' + (+m[2]) + '일' : (+m[0]) + '월 ' + (+m[1]) + '일';
     }
     function skCard(color, title, count, pill, pillY, pct, done, updateBadge) {

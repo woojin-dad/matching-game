@@ -39,18 +39,21 @@
         .mode-card { position: relative; background: #fff; color: #3C1E1E; width: 100%; max-width: 170px; border: 3px solid #3C1E1E; border-radius: 20px; display: flex; flex-direction: column; align-items: stretch; cursor: pointer; transition: transform 0.1s; box-shadow: 0 6px 0 #3C1E1E; text-align: center; -webkit-user-select: none; user-select: none; touch-action: manipulation; min-height: 190px; height: auto; margin-bottom: 6px; }
         .mode-card:active { transform: translateY(4px); box-shadow: 0 2px 0 #3C1E1E; }
         .mode-card.locked { opacity: 0.6; }
-        .mode-card .sk-band { border-bottom: 3px solid #3C1E1E; border-radius: 17px 17px 0 0; padding: 10px 8px; min-height: 104px; display: flex; align-items: center; justify-content: center; }
-        .mode-card .title.long { font-size: 1.05rem; }
-        .mode-card .sk-body { padding: 12px 10px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-        .mode-card .title { font-size: 1.3rem; font-weight: 900; line-height: 1.25; color: #3C1E1E; word-break: keep-all; }
-        .sk-pills { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-        .sk-pill { font-size: 0.8rem; font-weight: 700; background: #fff; border: 2px solid #3C1E1E; border-radius: 999px; padding: 1px 9px; color: #3C1E1E; white-space: nowrap; }
+        .mode-card .sk-band { border-bottom: 3px solid #3C1E1E; border-radius: 17px 17px 0 0; padding: 8px 8px; min-height: 64px; display: flex; align-items: center; justify-content: center; }
+        .mode-card .title { font-size: 1.05rem; font-weight: 900; line-height: 1.25; color: #3C1E1E; word-break: keep-all; }
+        .mode-card .title.long { font-size: 0.92rem; }
+        .mode-card .sk-body { padding: 8px 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+        .sk-top { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
+        .sk-count { font-size: 2.4rem; font-weight: 900; line-height: 1.1; color: #3C1E1E; }
+        .sk-count span { font-size: 0.95rem; font-weight: 900; margin-left: 1px; }
+        .sk-pill { font-size: 0.8rem; font-weight: 700; background: #fff; border: 2px solid #3C1E1E; border-radius: 999px; padding: 1px 10px; color: #3C1E1E; white-space: nowrap; }
         .sk-pill.y { background: #FEE500; }
-        .sk-bar { height: 14px; border: 2px solid #3C1E1E; border-radius: 8px; background: #fff; overflow: hidden; margin-top: auto; }
+        .sk-scoreRow { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: auto; }
+        .sk-bar { flex: 1; height: 14px; border: 2px solid #3C1E1E; border-radius: 8px; background: #fff; overflow: hidden; }
         .sk-bar > div { height: 100%; background: #3C1E1E; }
         .mode-card.locked .sk-bar > div { background: #16A34A; }
-        .sk-score { font-size: 0.8rem; font-weight: 700; color: #6b5a55; }
-        .sk-stamp { position: absolute; right: -6px; top: -10px; transform: rotate(10deg); z-index: 2; border: 3px solid #16A34A; color: #16A34A; font-weight: 900; font-size: 1.1rem; border-radius: 10px; padding: 2px 10px; background: #fff; }
+        .sk-score { font-size: 0.85rem; font-weight: 900; color: #3C1E1E; min-width: 38px; text-align: right; }
+        .sk-stamp { border: 3px solid #16A34A; color: #16A34A; font-weight: 900; font-size: 0.85rem; border-radius: 8px; padding: 0 7px; background: #fff; transform: rotate(-8deg); }
 
         .update-badge { 
             position: absolute; top: -10px; left: -10px; background: #FF5722; color: white; 
@@ -774,17 +777,22 @@
         if (!m || m.length < 3) return String(v || '');
         return m[0].length === 4 ? (+m[1]) + '/' + (+m[2]) : (+m[0]) + '/' + (+m[1]);
     }
-    function skCard(color, title, pill1, pill2, pct, done, updateBadge) {
+    function fmtDateKo(v) {
+        const m = String(v || '').match(/\d+/g);
+        if (!m || m.length < 3) return String(v || '');
+        return m[0].length === 4 ? (+m[1]) + '월 ' + (+m[2]) + '일' : (+m[0]) + '월 ' + (+m[1]) + '일';
+    }
+    function skCard(color, title, count, pill, pillY, pct, done, updateBadge) {
+        const has = !(pct === undefined || pct === null);
         return `
             ${updateBadge ? '<div class="update-badge">NEW</div>' : ''}
             <div class="delete-btn">×</div>
             <div class="sk-band" style="background:${color}"><div class="title${String(title).length > 11 ? ' long' : ''}">${title}</div></div>
             <div class="sk-body">
-                <div class="sk-pills"><span class="sk-pill y">${pill1}</span><span class="sk-pill">${pill2}</span></div>
-                <div class="sk-bar"><div style="width:${pct || 0}%"></div></div>
-                <div class="sk-score">${pct === undefined || pct === null ? '점수 -' : '점수 ' + pct + '%'}</div>
-            </div>
-            ${done ? '<div class="sk-stamp">완료</div>' : ''}`;
+                <div class="sk-top"><div class="sk-count">${count}<span>쌍</span></div>${done ? '<div class="sk-stamp">완료</div>' : ''}</div>
+                <div class="sk-pills"><span class="sk-pill${pillY ? ' y' : ''}">${pill}</span></div>
+                <div class="sk-scoreRow"><div class="sk-bar"><div style="width:${has ? pct : 0}%"></div></div><div class="sk-score">${has ? pct + '점' : '-'}</div></div>
+            </div>`;
     }
     function renderMenu() {
         checkDayRollover();
@@ -801,7 +809,7 @@
             const todayCount = rDone ? 0 : pickTodayReview(false).length;
             const rScore = doneDB[REVIEW_KEY + "_score"];
             const r = document.createElement('div'); r.className = 'mode-card review-card' + (rDone ? ' locked' : '');
-            r.innerHTML = skCard('#FFB3A7', '🔄 오늘의 오답', rDone ? '오늘 완료' : `오늘 ${todayCount}쌍`, `오답 ${totalWrong}개`, rDone ? rScore : undefined, false, false);
+            r.innerHTML = skCard('#FFB3A7', '🔄 오늘의 오답', rDone ? ((reviewToday.keys || []).length || 0) : todayCount, `오답 ${totalWrong}개`, true, rDone ? rScore : undefined, rDone, false);
             r.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, REVIEW_ID, 'review'); };
             r.onclick = () => {
                 if (rDone) {
@@ -835,7 +843,7 @@
             );
 
             const d = document.createElement('div'); d.className = 'mode-card' + (isLocked ? ' locked' : ''); 
-            d.innerHTML = skCard(skColor(cleanName), escapeHTML(cleanName), `${currentItemCount}쌍`, doneDB[sKey] ? shortDate(doneDB[sKey]) : '미완료', sScore, isLocked, hasUpdate);
+            d.innerHTML = skCard(skColor(cleanName), escapeHTML(cleanName), currentItemCount, doneDB[sKey] ? (doneDB[sKey] === todayStr ? '오늘' : fmtDateKo(doneDB[sKey])) : '미완료', !!doneDB[sKey], sScore, isLocked, hasUpdate);
             d.querySelector('.delete-btn').onclick = (e) => { e.stopPropagation(); openResetPopup(e, cleanName, 'study'); };
             d.onclick = () => { 
                 if (isLocked) { playSound('blocked'); showToast("내일 또 만나요! 😊", 'success'); return; } 
